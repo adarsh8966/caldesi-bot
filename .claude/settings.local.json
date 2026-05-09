@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node --check src/index.js)",
+      "Bash(node --check src/routes/webhook.js)",
+      "Bash(node --check src/handlers/editLog.js)",
+      "Bash(node --check src/handlers/onboarding.js)",
+      "Bash(ls \"C:\\\\Users\\\\adars\\\\.claude\\\\projects\\\\c--Users-adars-caldesi-bot\\\\memory\\\\\" 2>/dev/null || echo \"empty\")",
+      "Read(//c/Users/adars/.claude/projects/c--Users-adars-caldesi-bot/memory\" 2>/dev/**)"
+    ]
+  }
+}
