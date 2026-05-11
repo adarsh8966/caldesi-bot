@@ -1,5 +1,5 @@
 const { supabase, getTodayIST, subtractDays } = require('../services/supabase');
-const { sendMessage } = require('../services/interakt');
+const { sendTextMessage: sendMessage } = require('../services/meta');
 
 async function runWeeklySummary() {
   const today = getTodayIST();

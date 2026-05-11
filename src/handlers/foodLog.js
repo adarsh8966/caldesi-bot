@@ -1,6 +1,6 @@
 const { analyseFoodImage, analyseFoodText } = require('../services/claude');
 const { setConversationState, getTodayLogs, getTodayIST } = require('../services/supabase');
-const { downloadMedia } = require('../services/interakt');
+const { downloadMedia } = require('../services/meta');
 
 const GHEE_CATEGORIES = ['dal', 'sabzi', 'paratha', 'curry', 'sabji'];
 

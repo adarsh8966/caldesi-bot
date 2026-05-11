@@ -1,5 +1,5 @@
 const { supabase, getTodayIST } = require('../services/supabase');
-const { sendMessage } = require('../services/interakt');
+const { sendTextMessage: sendMessage } = require('../services/meta');
 
 async function runLunchNudge() {
   const today = getTodayIST();

@@ -9,7 +9,7 @@ const {
   deleteUserData,
   getTodayIST,
 } = require('../services/supabase');
-const { sendMessage } = require('../services/interakt');
+const { sendTextMessage: sendMessage } = require('../services/meta');
 const { handleOnboarding }  = require('../handlers/onboarding');
 const { handleFoodImage, handleFoodText, getDailySummary, getWeeklySummary } = require('../handlers/foodLog');
 const { handleEditing, handlePendingItemEdit, confirmAndSave } = require('../handlers/editLog');
@@ -31,31 +31,58 @@ const DPDP_CONSENT_MSG =
 const HELP_MSG =
   `Here's what you can do anytime 📋\n\n🍛 Send a photo or describe what you ate → I'll track it\n📊 Type 'today' → see today's total\n📈 Type 'week' → weekly breakdown\n⚙️ Type 'update' → change weight, goal, or activity\n🗑️ Type 'delete my account' → remove all your data\n❓ Type 'help' → see this list again`;
 
-// ── Interakt webhook payload parser ──────────────────────────────────────────
+// ── Meta Cloud API webhook payload parser ─────────────────────────────────────
 
-function parseInteraktPayload(body) {
-  // Interakt sends different structures depending on message type
-  const data = body?.data || body;
-  const contact = data?.customer || data?.contact || {};
-  const message = data?.message || {};
+function parseMetaPayload(body) {
+  try {
+    const entry  = body?.entry?.[0];
+    const change = entry?.changes?.[0];
+    const value  = change?.value;
 
-  const whatsappNumber = contact?.phone_number || data?.phone_number;
-  const type = message?.type || 'text';
+    if (!value?.messages?.length) return { whatsappNumber: null };
 
-  let text = '';
-  let mediaUrl = null;
+    const message        = value.messages[0];
+    const whatsappNumber = message.from; // e.g. "919876543210"
+    const type           = message.type;
 
-  if (type === 'text') {
-    text = message?.message || message?.text?.body || '';
-  } else if (type === 'image') {
-    mediaUrl = message?.image?.link || message?.media?.link;
-    text     = message?.image?.caption || '';
-  } else if (type === 'button') {
-    text = message?.button?.text || message?.interactive?.button_reply?.title || '';
+    let text    = '';
+    let mediaId = null;
+
+    if (type === 'text') {
+      text = message.text?.body || '';
+    } else if (type === 'image') {
+      mediaId = message.image?.id;
+      text    = message.image?.caption || '';
+    } else if (type === 'button') {
+      text = message.button?.text || '';
+    } else if (type === 'interactive') {
+      text =
+        message.interactive?.button_reply?.title ||
+        message.interactive?.list_reply?.title || '';
+    }
+
+    return { whatsappNumber, type, text: text.trim(), mediaId };
+  } catch (err) {
+    console.error('[Webhook] parseMetaPayload error:', err);
+    return { whatsappNumber: null };
   }
-
-  return { whatsappNumber, type, text: text.trim(), mediaUrl };
 }
+
+// ── Meta webhook verification (GET) ──────────────────────────────────────────
+
+router.get('/', (req, res) => {
+  const mode      = req.query['hub.mode'];
+  const token     = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+
+  if (mode === 'subscribe' && token === process.env.WEBHOOK_VERIFY_TOKEN) {
+    console.log('[Webhook] Meta verification successful');
+    res.status(200).send(challenge);
+  } else {
+    console.warn('[Webhook] Meta verification failed — token mismatch');
+    res.sendStatus(403);
+  }
+});
 
 // ── Main webhook handler ──────────────────────────────────────────────────────
 
@@ -64,7 +91,7 @@ router.post('/', async (req, res) => {
   res.status(200).json({ status: 'ok' });
 
   try {
-    const { whatsappNumber, type, text, mediaUrl } = parseInteraktPayload(req.body);
+    const { whatsappNumber, type, text, mediaId } = parseMetaPayload(req.body);
     if (!whatsappNumber) return;
 
     let profile = await getProfile(whatsappNumber);
@@ -383,8 +410,8 @@ router.post('/', async (req, res) => {
     }
 
     // ── Food logging: image ────────────────────────────────────────────────
-    if (type === 'image' && mediaUrl) {
-      const reply = await handleFoodImage(mediaUrl, profile);
+    if (type === 'image' && mediaId) {
+      const reply = await handleFoodImage(mediaId, profile);
       await sendMessage(whatsappNumber, reply);
       return;
     }
@@ -439,8 +466,8 @@ router.post('/payment', async (req, res) => {
       .update({ current_step: 'active' })
       .eq('whatsapp_number', whatsappNumber);
 
-    const { sendMessage } = require('../services/interakt');
-    await sendMessage(whatsappNumber, `🎉 Payment confirmed! You're all set.\n\nYour Indian Cal AI subscription is now active. Keep sending those meals! 🍛`);
+    const { sendTextMessage } = require('../services/meta');
+    await sendTextMessage(whatsappNumber, `🎉 Payment confirmed! You're all set.\n\nYour Indian Cal AI subscription is now active. Keep sending those meals! 🍛`);
   } catch (e) {
     console.error('[PaymentWebhook]', e);
   }
