@@ -46,8 +46,8 @@ function getPercentBar(current, target) {
   return '✅';
 }
 
-async function handleFoodImage(mediaUrl, profile) {
-  const { data: imageBase64, mimeType } = await downloadMedia(mediaUrl);
+async function handleFoodImage(mediaId, profile) {
+  const { data: imageBase64, mimeType } = await downloadMedia(mediaId);
   const result = await analyseFoodImage(imageBase64, mimeType);
 
   const todayLogs = await getTodayLogs(profile.whatsapp_number);

@@ -87,7 +87,7 @@ router.get('/', (req, res) => {
 // ── Main webhook handler ──────────────────────────────────────────────────────
 
 router.post('/', async (req, res) => {
-  // Ack immediately to prevent Interakt timeout
+  // Ack immediately — Meta expects 200 within 20s or will retry
   res.status(200).json({ status: 'ok' });
 
   try {
